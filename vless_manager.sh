@@ -24,7 +24,7 @@ readonly VLESS_NGINX_D="$CONFIG_DIR/nginx.d"
 readonly GOPHISH_COMPOSE="/root/sneaky-gophish-ssl-automation/docker-compose.yml"
 readonly MOBILE_REALITY_HUB="_mobile-reality"
 readonly MOBILE_REALITY_PORT=443
-readonly MOBILE_REALITY_GRPC_PORT=8443
+readonly MOBILE_REALITY_GRPC_PORT=2053
 readonly MOBILE_REALITY_GRPC_SVC="grpc"
 readonly MOBILE_REALITY_DIR="$CONFIG_DIR/mobile-reality"
 readonly REALITY_CONFIG_FILE="/etc/xray-reality/config.json"
@@ -336,7 +336,7 @@ build_mobile_reality_url() {
     echo "vless://${uuid}@${connect_host}:${VLESS_MOBILE_PUBLIC_PORT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${REALITY_SNI}&fp=${MOBILE_REALITY_FP}&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=tcp#${client_name}"
 }
 
-# VLESS URL — REALITY gRPC :8443 (запасной, как у BIRCH)
+# VLESS URL — REALITY gRPC :2053 (запасной, как у BIRCH)
 build_mobile_reality_grpc_url() {
     local client_name="$1" uuid="$2" connect_host
     load_reality_env
@@ -2574,7 +2574,7 @@ EOF
     echo -e "${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
     echo -e "${YELLOW}║ VLESS URL (LTE 443):${NC}"
     echo -e "${WHITE}║ $vless_url${NC}"
-    echo -e "${YELLOW}║ gRPC URL (8443):${NC}"
+    echo -e "${YELLOW}║ gRPC URL (${MOBILE_REALITY_GRPC_PORT}):${NC}"
     echo -e "${WHITE}║ $grpc_url${NC}"
     echo -e "${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
     echo -e "${BLUE}║ URL: $CONFIG_DIR/urls/${client_name}.txt${NC}"
