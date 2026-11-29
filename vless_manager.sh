@@ -2512,7 +2512,7 @@ create_mobile_vless_config() {
         return 1
     fi
 
-    local uuid vless_url hy2_url qr_path="" public_host
+    local uuid vless_url grpc_url hy2_url hy2_pass="" qr_path="" public_host
     uuid=$(generate_uuid)
     public_host=$(get_public_host)
     load_reality_env
@@ -2530,10 +2530,22 @@ create_mobile_vless_config() {
     fi
     setup_hysteria_mobile || echo -e "${YELLOW}Hysteria2 не поднялась — только REALITY${NC}"
 
+    # Hysteria2 (запасной): реальный credential, не пустой пароль
+    if [[ -f "$HYSTERIA_CLIENTS_DIR/${client_name}.cred" ]]; then
+        hy2_pass=$(tr -d '\r\n ' < "$HYSTERIA_CLIENTS_DIR/${client_name}.cred")
+    else
+        hy2_pass=$(openssl rand -hex 10)
+        mkdir -p "$HYSTERIA_CLIENTS_DIR"
+        printf '%s\n' "$hy2_pass" > "$HYSTERIA_CLIENTS_DIR/${client_name}.cred"
+        chmod 600 "$HYSTERIA_CLIENTS_DIR/${client_name}.cred"
+        rebuild_hysteria_config 2>/dev/null || true
+        restart_hysteria_service 2>/dev/null || true
+    fi
+
     register_mobile_reality_client "$client_name" "$uuid"
     vless_url=$(build_mobile_reality_url "$client_name" "$uuid")
     grpc_url=$(build_mobile_reality_grpc_url "$client_name" "$uuid")
-    hy2_url=$(build_hysteria_url "$client_name")
+    hy2_url=$(build_hysteria_url "$client_name" "$hy2_pass")
     write_v2raytun_mobile_notes "$client_name" "$vless_url" "$hy2_url" "$grpc_url"
 
     echo -e "${YELLOW}🔄 Генерирую QR-код для v2rayTun...${NC}"
