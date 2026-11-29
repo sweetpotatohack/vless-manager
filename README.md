@@ -236,12 +236,12 @@ cat /etc/vless-manager/urls/<имя>.txt
 
 ---
 
-## Cloudflare обход (VLESS + WebSocket)
+## Cloudflare обход (VLESS + XHTTP)
 
 Когда провайдер режет прямой IP / REALITY, выдаётся дополнительный профиль через Cloudflare CDN:
 
 ```text
-Клиент → Cloudflare:443 (VLESS + WS, SNI=поддомен) → сервер:8443 (xray-cf)
+Клиент → Cloudflare:443 (VLESS + XHTTP, SNI=поддомен) → сервер:8443 (xray-cf)
 ```
 
 Это отдельный профиль `<name>-cf` — он не трогает Hysteria2 и PC VLESS.
@@ -263,7 +263,7 @@ cat /etc/vless-manager/urls/<имя>.txt
 /opt/vless-manager/vless_manager.sh cli cf-status
 ```
 
-Профиль: `vless://UUID@vpn.example.com:443?encryption=none&security=tls&sni=vpn.example.com&fp=chrome&type=ws&path=...&host=vpn.example.com#name-cf`. QR: `/etc/vless-manager/qr-codes/<name>-cf.png`.
+Профиль: `vless://UUID@cdn.example.com:443?encryption=none&security=tls&sni=cdn.example.com&fp=chrome&type=xhttp&path=...&host=cdn.example.com&mode=auto#name-cf`. QR: `/etc/vless-manager/qr-codes/<name>-cf.png`.
 
 ---
 
@@ -340,7 +340,7 @@ systemctl restart vless-panel
 | `vless-xray.service` / per-client xray | 25000–45000 | tcp | PC VLESS TCP+TLS (NekoRay/v2rayN) |
 | `vless-panel.service` | 8765 | tcp | Web-панель HTTPS |
 | `vless-panel.service` | 8766 | tcp | HTTP fallback панели |
-| `xray-cf.service` | 8443 | tcp | Cloudflare WS (origin для CDN) |
+| `xray-cf.service` | 8443 | tcp | Cloudflare XHTTP (origin для CDN) |
 | certbot | 80 | tcp | Let's Encrypt HTTP-01 (выпуск/продление) |
 
 UFW настраивается установщиком автоматически. Проверить:
