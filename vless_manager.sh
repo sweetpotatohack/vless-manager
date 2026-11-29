@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# VLESS Manager v1.3 - QR Codes & Network Enhancement
+# VLESS Manager v1.4 - REALITY max.ru SNI + gRPC fallback
 # Created by: AKUMA0xDEAD
 
 # Configuration
@@ -24,11 +24,13 @@ readonly VLESS_NGINX_D="$CONFIG_DIR/nginx.d"
 readonly GOPHISH_COMPOSE="/root/sneaky-gophish-ssl-automation/docker-compose.yml"
 readonly MOBILE_REALITY_HUB="_mobile-reality"
 readonly MOBILE_REALITY_PORT=443
+readonly MOBILE_REALITY_GRPC_PORT=8443
+readonly MOBILE_REALITY_GRPC_SVC="grpc"
 readonly MOBILE_REALITY_DIR="$CONFIG_DIR/mobile-reality"
 readonly REALITY_CONFIG_FILE="/etc/xray-reality/config.json"
 readonly REALITY_ENV="$CONFIG_DIR/reality.env"
-readonly REALITY_DEST_DEFAULT="www.samsung.com:443"
-readonly REALITY_SNI_DEFAULT="www.samsung.com"
+readonly REALITY_DEST_DEFAULT="max.ru:443"
+readonly REALITY_SNI_DEFAULT="max.ru"
 readonly MOBILE_REALITY_FP="chrome"
 readonly HYSTERIA_CONFIG="/etc/hysteria/config.yaml"
 readonly HYSTERIA_ENV="$CONFIG_DIR/hysteria.env"
@@ -118,7 +120,7 @@ show_banner() {
     echo -e "${PURPLE}"
     cat << 'BANNER'
     ╔═══════════════════════════════════════════════════════════════╗
-    ║                    VLESS MANAGER v1.3                        ║
+    ║                    VLESS MANAGER v1.4                        ║
     ║             QR Codes & Network Enhancement                    ║
     ║                  by AKUMA0xDEAD                              ║
     ╚═══════════════════════════════════════════════════════════════╝
@@ -332,6 +334,14 @@ build_mobile_reality_url() {
     load_reality_env
     connect_host=$(get_public_host)
     echo "vless://${uuid}@${connect_host}:${VLESS_MOBILE_PUBLIC_PORT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${REALITY_SNI}&fp=${MOBILE_REALITY_FP}&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=tcp#${client_name}"
+}
+
+# VLESS URL — REALITY gRPC :8443 (запасной, как у BIRCH)
+build_mobile_reality_grpc_url() {
+    local client_name="$1" uuid="$2" connect_host
+    load_reality_env
+    connect_host=$(get_public_host)
+    echo "vless://${uuid}@${connect_host}:${MOBILE_REALITY_GRPC_PORT}?encryption=none&security=reality&sni=${REALITY_SNI}&fp=${MOBILE_REALITY_FP}&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=grpc&serviceName=${MOBILE_REALITY_GRPC_SVC}&mode=gun#${client_name}-grpc"
 }
 
 load_hysteria_env() {
@@ -664,49 +674,74 @@ rebuild_mobile_reality_hub() {
     mkdir -p "$MOBILE_REALITY_DIR" /etc/xray-reality
 
     HUB_CFG_PATH="$REALITY_CONFIG_FILE" HUB_MDIR="$MOBILE_REALITY_DIR" HUB_PORT="$MOBILE_REALITY_PORT" \
+    HUB_GRPC_PORT="$MOBILE_REALITY_GRPC_PORT" HUB_GRPC_SVC="$MOBILE_REALITY_GRPC_SVC" \
     REALITY_PRIVATE_KEY="$REALITY_PRIVATE_KEY" REALITY_SHORT_ID="$REALITY_SHORT_ID" \
     REALITY_DEST="$REALITY_DEST" REALITY_SNI="$REALITY_SNI" \
     python3 << 'PY'
 import json, os, glob
 port = int(os.environ.get("HUB_PORT", "443"))
+grpc_port = int(os.environ.get("HUB_GRPC_PORT", "8443"))
+grpc_svc = os.environ.get("HUB_GRPC_SVC", "grpc")
 cfg_path = os.environ["HUB_CFG_PATH"]
 mdir = os.environ["HUB_MDIR"]
 priv = os.environ["REALITY_PRIVATE_KEY"]
 sid = os.environ["REALITY_SHORT_ID"]
-dest = os.environ.get("REALITY_DEST", "www.samsung.com:443")
-sni = os.environ.get("REALITY_SNI", "www.samsung.com")
+dest = os.environ.get("REALITY_DEST", "max.ru:443")
+sni = os.environ.get("REALITY_SNI", "max.ru")
 
-clients = []
+tcp_clients = []
+grpc_clients = []
 for path in sorted(glob.glob(mdir + "/*.uuid")):
     name = os.path.basename(path).replace(".uuid", "")
     with open(path) as f:
         uuid = f.read().strip()
-    if uuid:
-        clients.append({
-            "id": uuid,
-            "flow": "xtls-rprx-vision",
-            "email": f"{name}@vless.local"
-        })
+    if not uuid:
+        continue
+    tcp_clients.append({
+        "id": uuid,
+        "flow": "xtls-rprx-vision",
+        "email": f"{name}@vless.local"
+    })
+    grpc_clients.append({"id": uuid, "email": f"{name}@vless.local"})
+
+inbounds = [{
+    "listen": "0.0.0.0",
+    "port": port,
+    "protocol": "vless",
+    "settings": {"clients": tcp_clients, "decryption": "none"},
+    "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+            "dest": dest,
+            "serverNames": [sni],
+            "privateKey": priv,
+            "shortIds": [sid]
+        }
+    },
+    "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]}
+}, {
+    "listen": "0.0.0.0",
+    "port": grpc_port,
+    "protocol": "vless",
+    "settings": {"clients": grpc_clients, "decryption": "none"},
+    "streamSettings": {
+        "network": "grpc",
+        "security": "reality",
+        "realitySettings": {
+            "dest": dest,
+            "serverNames": [sni],
+            "privateKey": priv,
+            "shortIds": [sid]
+        },
+        "grpcSettings": {"serviceName": grpc_svc}
+    },
+    "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]}
+}]
 
 cfg = {
     "log": {"loglevel": "warning"},
-    "inbounds": [{
-        "listen": "0.0.0.0",
-        "port": port,
-        "protocol": "vless",
-        "settings": {"clients": clients, "decryption": "none"},
-        "streamSettings": {
-            "network": "tcp",
-            "security": "reality",
-            "realitySettings": {
-                "dest": dest,
-                "serverNames": [sni],
-                "privateKey": priv,
-                "shortIds": [sid]
-            }
-        },
-        "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]}
-    }],
+    "inbounds": inbounds,
     "outbounds": [{"protocol": "freedom", "settings": {"domainStrategy": "UseIPv4"}}]
 }
 with open(cfg_path, "w") as f:
@@ -955,6 +990,10 @@ hysteria_pc_vless_delete() {
 
 restart_xray_reality() {
     install_xray_reality_unit
+    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qiE 'Status:\s+active'; then
+        ufw allow "${MOBILE_REALITY_PORT}/tcp" comment 'vless-reality' 2>/dev/null || true
+        ufw allow "${MOBILE_REALITY_GRPC_PORT}/tcp" comment 'vless-reality-grpc' 2>/dev/null || true
+    fi
     if ! xray run -test -c "$REALITY_CONFIG_FILE" 2>/dev/null; then
         xray run -test -c "$REALITY_CONFIG_FILE" || return 1
     fi
@@ -970,30 +1009,38 @@ register_mobile_reality_client() {
     restart_xray_reality
 }
 
-# Wi‑Fi + LTE: выдать обе ссылки
+# Wi‑Fi + LTE: выдать ссылки (REALITY TCP + gRPC + Hysteria2)
 write_mobile_profile_bundle() {
-    local client_name="$1" vless_url="$2" hy2_url="$3"
+    local client_name="$1" vless_url="$2" hy2_url="$3" grpc_url="${4:-}"
     local note_file="$CONFIG_DIR/urls/${client_name}-v2raytun.txt"
     load_reality_env
+    local grpc_block=""
+    if [[ -n "$grpc_url" ]]; then
+        grpc_block="★ Запасной gRPC — REALITY :${MOBILE_REALITY_GRPC_PORT} (как у BIRCH):
+$grpc_url
+
+"
+    fi
     cat > "$note_file" << EOF
-Мобильный профиль: $client_name (схема kibervpn)
+Мобильный профиль: $client_name (схема BIRCH/Reality)
 ==============================================
 
-★ LTE — REALITY :443 (основной, как у kibervpn):
+★ LTE — REALITY :443 Vision (основной):
 $vless_url
 
-★ Запасной — Hysteria2 UDP :${HYSTERIA_PORT}:
+${grpc_block}★ Запасной — Hysteria2 UDP :${HYSTERIA_PORT}:
 $hy2_url
 
 Wi‑Fi / ПК — пункт 1 меню (VLESS+TLS порт 25000+), НЕ удаляйте!
 
 v2rayTun:
 1) Удалите старые профили с этим именем
-2) Импортируй LTE-ссылку REALITY; если нет инета — hy2://
+2) Импортируй LTE-ссылку REALITY; если нет инета — gRPC или hy2://
 3) Private DNS ВЫКЛ, MUX ВЫКЛ
 EOF
     echo "$vless_url" > "$CONFIG_DIR/urls/${client_name}.txt"
     echo "$hy2_url" > "$CONFIG_DIR/urls/${client_name}-hy2.txt"
+    [[ -n "$grpc_url" ]] && echo "$grpc_url" > "$CONFIG_DIR/urls/${client_name}-grpc.txt"
     chmod 644 "$note_file" 2>/dev/null || true
 }
 
@@ -1146,9 +1193,10 @@ register_mobile_stream_client() {
 
 # Инструкция v2rayTun рядом с URL
 write_v2raytun_mobile_notes() {
-    local client_name="$1" vless_url="$2" hy2_url="${3:-}"
-    [[ -n "$hy2_url" ]] && write_mobile_profile_bundle "$client_name" "$vless_url" "$hy2_url" && return 0
+    local client_name="$1" vless_url="$2" hy2_url="${3:-}" grpc_url="${4:-}"
+    [[ -n "$hy2_url" ]] && write_mobile_profile_bundle "$client_name" "$vless_url" "$hy2_url" "$grpc_url" && return 0
     echo "$vless_url" > "$CONFIG_DIR/urls/${client_name}.txt"
+    [[ -n "$grpc_url" ]] && echo "$grpc_url" > "$CONFIG_DIR/urls/${client_name}-grpc.txt"
 }
 
 # Обновить inbound port в JSON-конфиге клиента
@@ -2484,8 +2532,9 @@ create_mobile_vless_config() {
 
     register_mobile_reality_client "$client_name" "$uuid"
     vless_url=$(build_mobile_reality_url "$client_name" "$uuid")
+    grpc_url=$(build_mobile_reality_grpc_url "$client_name" "$uuid")
     hy2_url=$(build_hysteria_url "$client_name")
-    write_v2raytun_mobile_notes "$client_name" "$vless_url" "$hy2_url"
+    write_v2raytun_mobile_notes "$client_name" "$vless_url" "$hy2_url" "$grpc_url"
 
     echo -e "${YELLOW}🔄 Генерирую QR-код для v2rayTun...${NC}"
     if generate_qr_code "$vless_url" "$client_name"; then
@@ -2507,11 +2556,14 @@ EOF
     echo -e "${CYAN}║ Клиент: $client_name${NC}"
     echo -e "${CYAN}║ UUID: $uuid${NC}"
     echo -e "${CYAN}║ LTE: 443 REALITY Vision | SNI: ${REALITY_SNI}${NC}"
+    echo -e "${CYAN}║ gRPC: ${MOBILE_REALITY_GRPC_PORT} REALITY | SNI: ${REALITY_SNI}${NC}"
     echo -e "${CYAN}║ Запасной: Hysteria2 UDP :${HYSTERIA_PORT}${NC}"
     echo -e "${CYAN}║ Hy2: $hy2_url${NC}"
     echo -e "${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "${YELLOW}║ VLESS URL:${NC}"
+    echo -e "${YELLOW}║ VLESS URL (LTE 443):${NC}"
     echo -e "${WHITE}║ $vless_url${NC}"
+    echo -e "${YELLOW}║ gRPC URL (8443):${NC}"
+    echo -e "${WHITE}║ $grpc_url${NC}"
     echo -e "${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
     echo -e "${BLUE}║ URL: $CONFIG_DIR/urls/${client_name}.txt${NC}"
     if [[ -n "$qr_path" ]]; then
@@ -2583,8 +2635,8 @@ main() {
     check_dependencies
     init_database
     
-    log "INFO" "VLESS Manager v1.3 запущен (QR Codes & Network Enhancement)"
-    log "INFO" "Версия: 1.3 | Автор: AKUMA0xDEAD"
+    log "INFO" "VLESS Manager v1.4 запущен (REALITY max.ru SNI + gRPC fallback)"
+    log "INFO" "Версия: 1.4 | Автор: AKUMA0xDEAD"
     
     main_menu
 }

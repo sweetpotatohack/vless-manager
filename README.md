@@ -296,8 +296,10 @@ cat /etc/vless-manager/urls/<имя>.txt
 /opt/vless-manager/vless_manager.sh cli ensure-cf
 /opt/vless-manager/vless_manager.sh cli cf-status
 
-# Mobile REALITY (TCP :443, для мобильных сетей)
+# Mobile REALITY (TCP :443 Vision + gRPC :8443, для мобильных сетей)
+# SNI-камуфляж: max.ru (российский домен, РКН не блокирует) — v1.4
 /opt/vless-manager/vless_manager.sh cli create-mobile NAME
+# выдаёт 3 ссылки: <name>.txt (TCP :443), <name>-grpc.txt (gRPC :8443), <name>-hy2.txt (Hysteria2)
 
 # Сменить публичный хост в ссылках (домен или IP)
 /opt/vless-manager/vless_manager.sh cli set-public-host DOMAIN_OR_IP
