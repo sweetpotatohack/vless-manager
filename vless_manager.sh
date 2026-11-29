@@ -526,23 +526,15 @@ cf_is_client() {
 
 rebuild_cf_hub() {
     load_cf_env
-    local certs crt key
-    certs=$(cf_cert_paths)
-    crt="${certs%%|*}"
-    key="${certs##*|}"
     [[ -n "$CF_HOST" ]] || return 0
     mkdir -p "$CF_CLIENT_DIR" /etc/xray-cf
-    CF_CFG_PATH="$CF_CONFIG_FILE" CF_MDIR="$CF_CLIENT_DIR" CF_HOST="$CF_HOST" \
-    CF_PATH="$CF_PATH" CF_PORT="$CF_PORT" CF_CRT="$crt" CF_KEY="$key" \
+    CF_CFG_PATH="$CF_CONFIG_FILE" CF_MDIR="$CF_CLIENT_DIR" CF_PATH="$CF_PATH" CF_PORT="$CF_PORT" \
     python3 << 'PY'
 import json, os, glob
 cfg_path = os.environ["CF_CFG_PATH"]
 mdir = os.environ["CF_MDIR"]
-host = os.environ.get("CF_HOST", "")
-path = os.environ.get("CF_PATH", "/ws-akuma67")
-port = int(os.environ.get("CF_PORT", "8443"))
-crt = os.environ.get("CF_CRT", "")
-key = os.environ.get("CF_KEY", "")
+path = os.environ.get("CF_PATH", "/stream")
+port = int(os.environ.get("CF_PORT", "8443")) + 1  # внутренний порт за nginx
 
 clients = []
 for p in sorted(glob.glob(mdir + "/*.uuid")):
@@ -554,50 +546,71 @@ for p in sorted(glob.glob(mdir + "/*.uuid")):
 
 cfg = {
     "log": {"loglevel": "warning"},
-    "dns": {
-        "servers": [
-            {"address": "https://1.1.1.1/dns-query"},
-            {"address": "https://8.8.8.8/dns-query"}
-        ],
-        "queryStrategy": "UseIPv4",
-        "disableCache": False
-    },
     "inbounds": [{
-        "listen": "0.0.0.0",
+        "listen": "127.0.0.1",
         "port": port,
         "protocol": "vless",
         "settings": {"clients": clients, "decryption": "none"},
         "streamSettings": {
             "network": "xhttp",
-            "security": "tls",
-            "tlsSettings": {
-                "certificates": [{"certificateFile": crt, "keyFile": key}],
-                "minVersion": "1.2",
-                "alpn": ["h2", "http/1.1"]
-            },
+            "security": "none",
             "xhttpSettings": {"path": path, "mode": "auto"}
         },
         "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]}
     }],
-    "outbounds": [
-        {
-            "protocol": "freedom",
-            "tag": "direct",
-            "settings": {"domainStrategy": "UseIPv4"}
-        },
-        {"protocol": "dns", "tag": "dns-out"}
-    ],
-    "routing": {
-        "rules": [
-            {"type": "field", "port": 53, "outboundTag": "dns-out"}
-        ]
-    }
+    "outbounds": [{"protocol": "freedom", "settings": {"domainStrategy": "UseIPv4"}}]
 }
 with open(cfg_path, "w") as f:
     json.dump(cfg, f, indent=2)
     f.write("\n")
 PY
+    setup_cf_nginx_front
     restart_cf_service
+}
+
+# nginx-фронт для Cloudflare: TLS на :CF_PORT, /CF_PATH -> xray, остальное — 404-заглушка
+setup_cf_nginx_front() {
+    load_cf_env
+    [[ -n "$CF_HOST" ]] || return 0
+    if ! command -v nginx >/dev/null 2>&1; then
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get install -y -qq nginx >/dev/null 2>&1 || return 0
+    fi
+    local certs crt key xray_internal_port path_no_slash
+    certs=$(cf_cert_paths)
+    crt="${certs%%|*}"
+    key="${certs##*|}"
+    xray_internal_port=$((CF_PORT + 1))
+    path_no_slash="${CF_PATH#/}"
+    mkdir -p /etc/nginx/sites-available
+    cat > /etc/nginx/sites-available/cdn-xhttp <<EOF
+server {
+    listen ${CF_PORT} ssl;
+    listen [::]:${CF_PORT} ssl;
+    server_name ${CF_HOST};
+    ssl_certificate ${crt};
+    ssl_certificate_key ${key};
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location /${path_no_slash} {
+        proxy_pass http://127.0.0.1:${xray_internal_port};
+        proxy_http_version 1.1;
+        proxy_set_header Host \\\$host;
+        proxy_set_header X-Real-IP \\\$remote_addr;
+        proxy_set_header X-Forwarded-For \\\$proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location / {
+        return 404;
+    }
+}
+EOF
+    ln -sf /etc/nginx/sites-available/cdn-xhttp /etc/nginx/sites-enabled/cdn-xhttp 2>/dev/null
+    nginx -t >/dev/null 2>&1 && systemctl reload nginx 2>/dev/null || true
 }
 
 build_cf_url() {
