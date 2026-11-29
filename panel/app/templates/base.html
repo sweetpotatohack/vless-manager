@@ -15,12 +15,12 @@
 <div class="layout" id="app-layout">
   <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
   <aside class="sidebar" id="sidebar">
-    <h1 class="logo glitch" data-text="VLESS">VLESS<span class="logo-accent">PRO</span></h1>
-    <p class="logo-sub">// control node</p>
+    <h1 class="logo glitch" data-text="Astra">Astra<span class="logo-accent">·Digital</span></h1>
+    <p class="logo-sub">// infrastructure console</p>
     <nav class="nav">
       <a href="/dashboard" class="{% if request.url.path == '/dashboard' %}active{% endif %}"><span class="nav-dot"></span>Обзор</a>
-      <a href="/proxy" class="{% if request.url.path.startswith('/proxy') %}active{% endif %}"><span class="nav-dot"></span>Proxy</a>
-      <a href="/nodes" class="{% if request.url.path == '/nodes' %}active{% endif %}"><span class="nav-dot"></span>Ноды</a>
+      <a href="/proxy" class="{% if request.url.path.startswith('/proxy') %}active{% endif %}"><span class="nav-dot"></span>Клиенты</a>
+      <a href="/nodes" class="{% if request.url.path == '/nodes' %}active{% endif %}"><span class="nav-dot"></span>Серверы</a>
       <a href="/certs" class="{% if request.url.path == '/certs' %}active{% endif %}"><span class="nav-dot nav-dot-red"></span>Сертификаты</a>
       <a href="/cloudflare" class="{% if request.url.path == '/cloudflare' %}active{% endif %}"><span class="nav-dot nav-dot-cyan"></span>Cloudflare</a>
       <a href="/profile" class="{% if request.url.path == '/profile' %}active{% endif %}"><span class="nav-dot"></span>Кабинет</a>
@@ -37,7 +37,7 @@
       <span class="nav-toggle-bar" aria-hidden="true"></span>
       <span class="nav-toggle-bar" aria-hidden="true"></span>
     </button>
-    <span class="mobile-header-title">VLESS<span class="logo-accent">PRO</span></span>
+    <span class="mobile-header-title">Astra<span class="logo-accent">·Digital</span></span>
   </header>
   <main class="main">
     <div class="main-inner">

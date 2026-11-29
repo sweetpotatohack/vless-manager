@@ -204,7 +204,7 @@ def login_page(
         error = "Сессия формы истекла. Обновите страницу и войдите снова."
     return templates.TemplateResponse(
         "login.html",
-        {"request": request, "title": "Control Panel", "error": error},
+        {"request": request, "title": "Astra Digital — Control Panel", "error": error},
     )
 
 
@@ -1380,7 +1380,7 @@ def profile_notifications(
 
 @app.get("/api/v1/health")
 def api_health():
-    return {"ok": True, "service": "vless-panel"}
+    return {"ok": True, "service": "astra-gateway"}
 
 
 def _authorize_agent_api(request: Request, db: Session) -> None:

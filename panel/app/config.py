@@ -31,7 +31,7 @@ BIND_HTTPS_PORT = int(os.environ.get("VLESS_PANEL_HTTPS_PORT", "8765"))
 BIND_HTTP_PORT = int(os.environ.get("VLESS_PANEL_HTTP_PORT", "8766"))
 BIND_PORT = BIND_HTTPS_PORT
 
-APP_TITLE = "VLESS Manager Pro — Control Panel"
+APP_TITLE = "Astra Digital — Control Panel"
 
 
 def panel_role() -> str:
