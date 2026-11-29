@@ -328,19 +328,19 @@ EOF
     chmod 600 "$REALITY_ENV"
 }
 
-# VLESS URL — REALITY TCP + Vision :443 (схема kibervpn / LTE РФ)
+# VLESS URL — REALITY TCP + Vision :443 (прямой IP + SNI-камуфляж)
 build_mobile_reality_url() {
     local client_name="$1" uuid="$2" connect_host
     load_reality_env
-    connect_host=$(get_public_host)
+    connect_host=$(get_server_ip)
     echo "vless://${uuid}@${connect_host}:${VLESS_MOBILE_PUBLIC_PORT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${REALITY_SNI}&fp=${MOBILE_REALITY_FP}&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=tcp#${client_name}"
 }
 
-# VLESS URL — REALITY gRPC :2053 (запасной, как у BIRCH)
+# VLESS URL — REALITY gRPC :2053 (запасной, прямой IP + SNI-камуфляж)
 build_mobile_reality_grpc_url() {
     local client_name="$1" uuid="$2" connect_host
     load_reality_env
-    connect_host=$(get_public_host)
+    connect_host=$(get_server_ip)
     echo "vless://${uuid}@${connect_host}:${MOBILE_REALITY_GRPC_PORT}?encryption=none&security=reality&sni=${REALITY_SNI}&fp=${MOBILE_REALITY_FP}&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=grpc&serviceName=${MOBILE_REALITY_GRPC_SVC}&mode=gun#${client_name}-grpc"
 }
 
