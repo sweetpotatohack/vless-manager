@@ -175,6 +175,7 @@ get_server_ip() {
 load_tls_env() {
     TLS_MODE="selfsigned"
     PUBLIC_HOST=""
+    DIRECT_HOST=""
     LE_FULLCHAIN=""
     LE_PRIVKEY=""
     LE_EMAIL=""
@@ -193,6 +194,16 @@ get_public_host() {
     load_tls_env
     if [[ -n "${PUBLIC_HOST:-}" ]]; then
         echo "$PUBLIC_HOST"
+    else
+        get_server_ip
+    fi
+}
+
+# Хост для прямых подключений (Reality/gRPC/Hysteria2): домен (DNS-only) или IP
+get_direct_host() {
+    load_tls_env
+    if [[ -n "${DIRECT_HOST:-}" ]]; then
+        echo "$DIRECT_HOST"
     else
         get_server_ip
     fi
@@ -332,7 +343,7 @@ EOF
 build_mobile_reality_url() {
     local client_name="$1" uuid="$2" connect_host
     load_reality_env
-    connect_host=$(get_server_ip)
+    connect_host=$(get_direct_host)
     echo "vless://${uuid}@${connect_host}:${VLESS_MOBILE_PUBLIC_PORT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${REALITY_SNI}&fp=${MOBILE_REALITY_FP}&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=tcp#${client_name}"
 }
 
@@ -340,7 +351,7 @@ build_mobile_reality_url() {
 build_mobile_reality_grpc_url() {
     local client_name="$1" uuid="$2" connect_host
     load_reality_env
-    connect_host=$(get_server_ip)
+    connect_host=$(get_direct_host)
     echo "vless://${uuid}@${connect_host}:${MOBILE_REALITY_GRPC_PORT}?encryption=none&security=reality&sni=${REALITY_SNI}&fp=${MOBILE_REALITY_FP}&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=grpc&serviceName=${MOBILE_REALITY_GRPC_SVC}&mode=gun#${client_name}-grpc"
 }
 
@@ -411,7 +422,7 @@ build_hysteria_url() {
     local client_name="$1" password="$2" host sni insecure_q
     load_hysteria_env
     load_tls_env
-    host=$(get_server_ip)   # прямой IP: Cloudflare не проксирует UDP 25001
+    host=$(get_direct_host)   # прямой IP/домен (DNS-only): Cloudflare не проксирует UDP 25001
     if tls_uses_letsencrypt; then
         sni=$(get_public_host)
         insecure_q=""
