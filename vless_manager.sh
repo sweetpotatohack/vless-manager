@@ -1580,7 +1580,7 @@ build_vless_url_from_config() {
         echo "vless://${uuid}@${connect_host}:${port}?encryption=none&security=tls&sni=${sni}&fp=chrome&type=ws&host=${connect_host}&path=${path_enc}&${insecure_q}#${client_name}"
     elif grep -qE '"network":\s*"tcp"' "$config_file" 2>/dev/null && grep -q '"security": "tls"' "$config_file" 2>/dev/null; then
         local direct_ip
-        direct_ip=$(get_server_ip)
+        direct_ip=$(get_direct_host)
         echo "vless://${uuid}@${direct_ip}:${port}?encryption=none&security=tls&sni=${sni}&fp=chrome&type=tcp&${insecure_q}#${client_name}"
     else
         echo "vless://${uuid}@${connect_host}:${port}?encryption=none&security=none&type=tcp#${client_name}"
@@ -1593,7 +1593,7 @@ write_singbox_client_bundle() {
     local out="$BUNDLE_DIR/${client_name}.sing-box.json"
     local cfg="$CLIENT_DIR/${client_name}.json"
     local connect_ip insecure_flag=1
-    connect_ip=$(get_server_ip)
+    connect_ip=$(get_direct_host)
     if tls_uses_letsencrypt; then insecure_flag=0; fi
     mkdir -p "$BUNDLE_DIR"
     if ! command -v python3 >/dev/null 2>&1; then
