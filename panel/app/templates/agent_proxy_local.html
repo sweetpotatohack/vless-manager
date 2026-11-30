@@ -8,7 +8,15 @@
 <div class="card">
   <h3 style="margin-top:0">Hysteria2 — телефон</h3>
   <div class="url-box">{{ hysteria_url }}</div>
-  <div class="qr-row"><img src="/qr/{{ username }}.png" alt="QR Hysteria2"></div>
+  <div class="qr-row"><img src="/qr/{{ username }}-hy2.png" alt="QR Hysteria2"></div>
+</div>
+{% endif %}
+
+{% if mobile_vless_url %}
+<div class="card">
+  <h3 style="margin-top:0">Reality — мобильный / универсальный</h3>
+  <div class="url-box">{{ mobile_vless_url }}</div>
+  <div class="qr-row"><img src="/qr/{{ username }}.png" alt="QR Reality"></div>
 </div>
 {% endif %}
 
@@ -17,6 +25,13 @@
   <h3 style="margin-top:0">VLESS TCP+TLS — ПК / NekoRay</h3>
   <div class="url-box">{{ wifi_vless_url }}</div>
   <div class="qr-row"><img src="/qr/{{ username }}-pc.png" alt="QR VLESS PC"></div>
+</div>
+{% endif %}
+
+{% if grpc_vless_url %}
+<div class="card">
+  <h3 style="margin-top:0">Reality gRPC — запасной</h3>
+  <div class="url-box">{{ grpc_vless_url }}</div>
 </div>
 {% endif %}
 

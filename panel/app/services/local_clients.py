@@ -49,11 +49,23 @@ def load_local_client_urls(username: str) -> dict[str, str]:
         content = url.read_text().strip()
         if content.startswith("hysteria2://"):
             out["hysteria_url"] = content
+        elif content.startswith("vless://"):
+            out["mobile_vless_url"] = content
+    hy2 = URL_DIR / f"{username}-hy2.txt"
+    if hy2.is_file():
+        content = hy2.read_text().strip()
+        if content.startswith("hysteria2://"):
+            out["hysteria_url"] = content
     pc = URL_DIR / f"{username}-pc.txt"
     if pc.is_file():
         content = pc.read_text().strip()
         if content.startswith("vless://"):
             out["wifi_vless_url"] = content
+    grpc = URL_DIR / f"{username}-grpc.txt"
+    if grpc.is_file():
+        content = grpc.read_text().strip()
+        if content.startswith("vless://"):
+            out["grpc_vless_url"] = content
     return out
 
 

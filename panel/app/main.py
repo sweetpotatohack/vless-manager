@@ -634,7 +634,7 @@ def proxy_list(
             "error": flash_err,
             "flash_ok": flash_ok or request.query_params.get("msg"),
             "is_agent": False,
-            "local_clients": [],
+            "local_clients": list_grouped_local_clients(),
         },
     )
 
@@ -800,8 +800,6 @@ def agent_proxy_local_view(
     request: Request,
     admin: AdminUser = Depends(get_current_admin),
 ):
-    if not is_agent_panel():
-        raise HTTPException(404)
     if not re.match(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$", username):
         raise HTTPException(400)
     urls = load_local_client_urls(username)
@@ -809,8 +807,8 @@ def agent_proxy_local_view(
         raise HTTPException(404, "Конфиг не найден на ноде")
     hy2 = urls.get("hysteria_url")
     pc_url = urls.get("wifi_vless_url")
-    if not hy2:
-        raise HTTPException(404, "Конфиг Hysteria2 не найден на ноде")
+    mobile_url = urls.get("mobile_vless_url")
+    grpc_url = urls.get("grpc_vless_url")
     master = get_master_public_url(request)
     return templates.TemplateResponse(
         "agent_proxy_local.html",
@@ -821,6 +819,8 @@ def agent_proxy_local_view(
             "username": username,
             "hysteria_url": hy2,
             "wifi_vless_url": pc_url,
+            "mobile_vless_url": mobile_url,
+            "grpc_vless_url": grpc_url,
             "master_proxy_url": f"{master.rstrip('/')}/proxy",
             "flash_err": request.query_params.get("err"),
         },
